@@ -33,10 +33,12 @@ namespace ELD.LcdYouTube
         }
 
         public static bool IsSource(string subtype) => subtype == "ELD_YouTubeLCD" ||
-            subtype == "ELD_LcdCinema3x2" || subtype == "ELD_LcdCinema4x3";
+            subtype == "ELD_LcdCinema3x2" || subtype == "ELD_LcdCinema4x2" || subtype == "ELD_LcdCinema4x3" ||
+            subtype == "ELD_LcdCinema5x3";
 
         public static bool IsMirror(string subtype) => subtype == "ELD_LcdMirror2x1" ||
-            subtype == "ELD_LcdMirror3x2" || subtype == "ELD_LcdMirror4x3";
+            subtype == "ELD_LcdMirror3x2" || subtype == "ELD_LcdMirror4x2" || subtype == "ELD_LcdMirror4x3" ||
+            subtype == "ELD_LcdMirror5x3";
 
         public bool IsNear(long sourceId) => nearby.Contains(sourceId);
         public double SpeakerGain => hasSpeakers ? LcdSpeakerAudio.Gain(Math.Sqrt(closestSpeakerSquared)) : 1;
@@ -126,7 +128,7 @@ namespace ELD.LcdYouTube
         // A terminal rename or Custom Data edit is replicated by the game. Compare within the physical grid.
         internal static IMyTextPanel Resolve(IMyFunctionalBlock device, List<IMyTextPanel> candidates)
         {
-            string requested = SourceName(device.CustomData);
+            string requested = ReadOption(device.CustomData, "LCD.Source");
             IMyTextPanel best = null;
             double distance = double.PositiveInfinity;
             foreach (var panel in candidates)
@@ -143,13 +145,13 @@ namespace ELD.LcdYouTube
             return best;
         }
 
-        static string SourceName(string data)
+        static string ReadOption(string data, string key)
         {
-            if (string.IsNullOrEmpty(data) || data.IndexOf("LCD.Source", StringComparison.OrdinalIgnoreCase) < 0) return null;
+            if (string.IsNullOrEmpty(data) || data.IndexOf(key, StringComparison.OrdinalIgnoreCase) < 0) return null;
             foreach (string line in data.Split('\n'))
             {
                 int equals = line.IndexOf('=');
-                if (equals < 0 || !string.Equals(line.Substring(0, equals).Trim(), "LCD.Source", StringComparison.OrdinalIgnoreCase)) continue;
+                if (equals < 0 || !string.Equals(line.Substring(0, equals).Trim(), key, StringComparison.OrdinalIgnoreCase)) continue;
                 string value = line.Substring(equals+1).Trim();
                 return value.Length > 0 ? value : null;
             }
@@ -173,7 +175,9 @@ namespace ELD.LcdYouTube
                 }
                 if (output.Source == 0 || output.Source != sourceId || view?.FrameTexture == null)
                 {
-                    string idle = output.Source == 0 ? "Нет доступного источника" : "Ожидание трансляции";
+                    string idle = output.Source == 0
+                        ? LcdText.Translate("Нет доступного источника", "No source available")
+                        : LcdText.Translate("Ожидание трансляции", "Waiting for playback");
                     if (output.View != null || output.IdleText != idle) DrawIdle(output, idle);
                     continue;
                 }

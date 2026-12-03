@@ -17,7 +17,8 @@ namespace ELD.LcdYouTube
     {
         internal const int Width = 1024;
         internal const int Height = 512;
-        internal const string OpeningStatus = "Открываю браузер…";
+        static readonly LcdText openingStatus = new LcdText("Открываю браузер…", "Opening browser…");
+        internal static string OpeningStatus => openingStatus.Value;
         const int BufferLength = Width * Height * 4;
         const int MaximumCommands = 128;
         static readonly Size Viewport = new Size(Width, Height);
@@ -37,7 +38,8 @@ namespace ELD.LcdYouTube
         readonly LcdBrowserPage pageAddress = new LcdBrowserPage();
         volatile bool disposed;
         byte[] latestFrame;
-        string address, status = OpeningStatus;
+        string address;
+        LcdText status = openingStatus;
         bool fullscreen;
         volatile bool canGoBack, canGoForward;
         int historyRole, historyIntent = -1;
@@ -80,8 +82,9 @@ namespace ELD.LcdYouTube
 
         public string Address => Volatile.Read(ref incomingPage)?.Address ?? Volatile.Read(ref address);
         public string LastPage => pageAddress.LastPage;
-        public string Status => HasMirror ? (pageControl ? "Нажмите на страницу, чтобы продолжить с этого места" : null) :
-            sharedMedia?.Status ?? Volatile.Read(ref status);
+        public string Status => HasMirror ? (pageControl ? LcdText.Translate(
+            "Нажмите на страницу, чтобы продолжить с этого места", "Click the page to continue from here") : null) :
+            sharedMedia?.Status ?? Volatile.Read(ref status)?.Value;
         bool HasMirror => !string.IsNullOrEmpty(Volatile.Read(ref incomingPage)?.Payload);
         public bool IsFullscreen => !disposed && (HasMirror ? Volatile.Read(ref incomingPage)?.Fullscreen == true : Volatile.Read(ref fullscreen));
         public bool IsSharedAutoplayBlocked => !disposed && sharedMedia != null && sharedMedia.IsAutoplayBlocked;
@@ -284,7 +287,7 @@ namespace ELD.LcdYouTube
                     }
                 }
             }
-            catch (Exception error) { SetError("Окно браузера", error); }
+            catch (Exception error) { SetError("Окно браузера", "Browser window", error); }
             finally
             {
                 Volatile.Write(ref wake, null);
@@ -451,7 +454,7 @@ namespace ELD.LcdYouTube
                 {
                     sharedMedia?.NavigationStarting(args);
                     if (args.Cancel || !pageAddress.NavigationStarting(args)) return;
-                    Volatile.Write(ref status, OpeningStatus);
+                    Volatile.Write(ref status, openingStatus);
                 };
                 browser.LaunchingExternalUriScheme += (_, args) => args.Cancel = true;
                 browser.DownloadStarting += (_, args) => args.Cancel = true;
@@ -505,7 +508,7 @@ namespace ELD.LcdYouTube
                     UpdateFullscreen(browser.ContainsFullScreenElement);
                     Volatile.Write(ref status, args.IsSuccess || nativeVideo ||
                         args.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled
-                        ? "" : "Страница не загрузилась: " + args.WebErrorStatus);
+                        ? null : new LcdText("Страница не загрузилась", "Page failed to load", args.WebErrorStatus.ToString()));
                 };
                 browser.ProcessFailed += (_, args) =>
                 {
@@ -518,7 +521,7 @@ namespace ELD.LcdYouTube
                         sharedMedia?.DocumentChanged();
                         UpdateFullscreen(false);
                     }
-                    Volatile.Write(ref status, "Сбой браузера: " + args.ProcessFailedKind);
+                    Volatile.Write(ref status, new LcdText("Сбой браузера", "Browser error", args.ProcessFailedKind.ToString()));
                 };
                 if (sharedMedia != null) await sharedMedia.AttachAsync(browser);
                 await LcdBrowserExtensions.InstallAsync(browser.Profile, dataDirectory, sharedMedia != null);
@@ -531,7 +534,7 @@ namespace ELD.LcdYouTube
             }
             catch (Exception error)
             {
-                SetError("Запуск WebView2", error);
+                SetError("Запуск WebView2", "Starting WebView2", error);
                 Volatile.Write(ref fullscreen, false);
                 browser = null;
             }
@@ -731,7 +734,7 @@ namespace ELD.LcdYouTube
                     CapturePreview();
                 }
             }
-            catch (Exception error) { SetError("Снимок страницы", error); }
+            catch (Exception error) { SetError("Снимок страницы", "Page capture", error); }
             finally { ReturnFrame(pixels); }
         }
 
@@ -781,10 +784,10 @@ namespace ELD.LcdYouTube
             return true;
         }
 
-        void SetError(string context, Exception error)
+        void SetError(string russian, string english, Exception error)
         {
-            Volatile.Write(ref status, context + ": " + error.Message);
-            YouTubePlugin.Log("LCD surface browser " + status);
+            Volatile.Write(ref status, new LcdText(russian, english, error.Message));
+            YouTubePlugin.Log("LCD surface browser " + english + ": " + error.Message);
         }
 
         static void CloseController(CoreWebView2Controller closing)

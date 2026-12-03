@@ -19,6 +19,10 @@ namespace ELD.LcdYouTube
     internal sealed class LcdSharedBrowserMedia
     {
         static readonly long ClockFrequency = Stopwatch.Frequency;
+        static readonly LcdText RedirectRejected = new LcdText("Общий экран: перенаправление ведёт на неподдерживаемый адрес",
+            "Shared screen: redirect targets an unsupported address");
+        static readonly LcdText HostRejected = new LcdText("Общий экран: адрес видео не подтверждён как публичный",
+            "Shared screen: could not verify that the video address is public");
         const string Script = LcdSharedMediaScript.Guard;
 
         readonly object gate = new object();
@@ -31,7 +35,7 @@ namespace ELD.LcdYouTube
         long reporterRevision = -1, reporterEpoch = -1;
         bool autoplayReporter;
         bool fullscreenTarget;
-        string status;
+        LcdText status;
 
         // The browser thread owns the WebView2 controller and the media observations.
         CoreWebView2 browser;
@@ -63,7 +67,7 @@ namespace ELD.LcdYouTube
         public bool IsAutoplayBlocked => Volatile.Read(ref autoplayBlocked);
         public bool IsLocalConsentPending => Volatile.Read(ref localConsentPending);
         public bool CanSendPageInput => HasControl() || IsLocalConsentPending;
-        public string Status => Volatile.Read(ref status);
+        public string Status => Volatile.Read(ref status)?.Value;
         public bool NeedsControlReset
         {
             get { lock (gate) return controlVersion != observedVersion; }
@@ -186,7 +190,7 @@ namespace ELD.LcdYouTube
                 // A different origin needs its own DNS check before WebView2 follows it.
                 args.Cancel = true;
                 if (host == null || ++redirects > 4)
-                    SetStatus("Общий экран: перенаправление ведёт на неподдерживаемый адрес");
+                    SetStatus(RedirectRejected);
                 else pendingFollow = args.Uri;
                 return;
             }
@@ -344,7 +348,7 @@ namespace ELD.LcdYouTube
                 string host = LcdPublicMediaHost.DirectHost(currentSource);
                 if (host != null && !await LcdPublicMediaHost.IsPublicAsync(host))
                 {
-                    SetStatus("Общий экран: адрес видео не подтверждён как публичный");
+                    SetStatus(HostRejected);
                     return;
                 }
                 SetStatus(null);
@@ -476,7 +480,7 @@ namespace ELD.LcdYouTube
                 if (!allowed)
                 {
                     nextFollow = now + 8 * ClockFrequency;
-                    SetStatus("Общий экран: адрес видео не подтверждён как публичный");
+                    SetStatus(HostRejected);
                     return true;
                 }
             }
@@ -518,7 +522,7 @@ namespace ELD.LcdYouTube
             redirects = 0;
         }
 
-        void SetStatus(string value) => Volatile.Write(ref status, value);
+        void SetStatus(LcdText value) => Volatile.Write(ref status, value);
 
         static bool MatchesAddress(string address, string known) =>
             LcdSharedMediaSource.TryParse(address, out var canonical, out _) &&

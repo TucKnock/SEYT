@@ -42,7 +42,7 @@ namespace ELD.LcdYouTube
         bool measuredAddressTail;
         int frameRevision, focusRevision;
         bool editingAddress, selectAddress, pressingPage, fullscreen, muted, dirty = true;
-        bool interacting, canControl, adjustingVolume, renderedWatch, renderedBack, renderedForward;
+        bool interacting, canControl, adjustingVolume, renderedWatch, renderedBack, renderedForward, renderedRussian;
         double volume;
 
         public LcdSurfaceBrowserView(IMyTextPanel panel, string dataPath, string loaderPath, Func<bool> toggleMute,
@@ -383,6 +383,12 @@ namespace ELD.LcdYouTube
 
         public void Render()
         {
+            if (renderedRussian != LcdText.Russian)
+            {
+                renderedRussian = LcdText.Russian;
+                measuredRole = null;
+                dirty = true;
+            }
             bool fullscreenNow = browser.IsFullscreen;
             if (fullscreen != fullscreenNow)
             {
@@ -467,7 +473,8 @@ namespace ELD.LcdYouTube
             Color addressColor = editingAddress ? new Color(79, 77, 70) : Field;
             Capsule(draw, (AddressLeft + AddressRight) / 2, AddressRight - AddressLeft, addressColor);
             string display = editingAddress ? edit.ToString() : address;
-            if (string.IsNullOrEmpty(display)) display = "Адрес или поиск Google";
+            if (string.IsNullOrEmpty(display))
+                display = LcdText.Translate("Адрес или поиск Google", "Address or Google search");
             HeaderLabel(draw, FitAddress(display), AddressTextX, AddressScale, Color.White, TextAlignment.LEFT);
             if (PageInputAllowed) DrawHome(draw);
             if (!shared) DrawSound(draw, SoundX, Header / 2);
@@ -552,8 +559,9 @@ namespace ELD.LcdYouTube
             Box(draw, .5f, y, 1, ControlsHeight, Chrome);
             if (measuredRole == null)
             {
-                string role = canControl ? "Вы ведущий" : string.IsNullOrWhiteSpace(controllerName)
-                    ? "Общий просмотр" : "Ведущий · " + controllerName.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+                string role = canControl ? LcdText.Translate("Вы ведущий", "You are the host")
+                    : string.IsNullOrWhiteSpace(controllerName) ? LcdText.Translate("Общий просмотр", "Shared viewing")
+                    : LcdText.Translate("Ведущий · ", "Host · ") + controllerName.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
                 measuredRole = FitLabel(role, (.455f - RoleX) * panel.SurfaceSize.X, roleScale, false);
             }
             RowLabel(draw, measuredRole, RoleX, y, roleScale, canControl ? Accent : Muted, TextAlignment.LEFT);
@@ -568,7 +576,9 @@ namespace ELD.LcdYouTube
             if (canControl)
             {
                 Pill(draw, .907f, y, .146f, .065f, Field);
-                RowLabel(draw, fullscreen ? "Свернуть" : "На весь LCD", .907f, y, .43f, Color.White, TextAlignment.CENTER);
+                string label = fullscreen ? LcdText.Translate("Свернуть", "Exit full screen")
+                    : LcdText.Translate("На весь LCD", "Full screen");
+                RowLabel(draw, label, .907f, y, .43f, Color.White, TextAlignment.CENTER);
             }
         }
 
@@ -576,7 +586,8 @@ namespace ELD.LcdYouTube
         {
             const float y = (WatchTop + WatchBottom) / 2;
             Pill(draw, .5f, y, WatchRight - WatchLeft, WatchBottom - WatchTop, Accent);
-            RowLabel(draw, interacting ? "Смотреть" : "F · Смотреть", .5f, y, .63f, Chrome, TextAlignment.CENTER);
+            string label = LcdText.Translate("Смотреть", "Watch");
+            RowLabel(draw, interacting ? label : "F · " + label, .5f, y, .63f, Chrome, TextAlignment.CENTER);
         }
 
         static string FitStatus(string status) => status.Length > 90 ? status.Substring(0, 89) + "…" : status;

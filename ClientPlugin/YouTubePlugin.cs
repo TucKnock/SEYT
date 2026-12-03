@@ -9,8 +9,10 @@ using Sandbox.Game.Entities.Character;
 using Sandbox.Game.Screens;
 using Sandbox.Graphics.GUI;
 using Sandbox.ModAPI;
+using VRage;
 using VRage.FileSystem;
 using VRage.Game.GUI.TextPanel;
+using VRage.Game.Localization;
 using VRage.Game.ModAPI;
 using VRage.Input;
 using VRage.ModAPI;
@@ -114,6 +116,12 @@ namespace ELD.LcdYouTube
             try
             {
                 ReleaseInputBlocks();
+                bool russian = MyLanguage.Instance.CurrentLanguage == MyLanguagesEnum.Russian;
+                if (LcdText.Russian != russian)
+                {
+                    LcdText.Russian = russian;
+                    idleViews.Clear();
+                }
                 var world = MyAPIGateway.Session;
                 if (world != session)
                 {
@@ -350,7 +358,8 @@ namespace ELD.LcdYouTube
             using (var draw = panel.DrawFrame())
             {
                 draw.Add(new MySprite(SpriteType.TEXTURE, "SquareSimple", center, panel.SurfaceSize, Color.Black));
-                var label = MySprite.CreateText("F — открыть браузер", "White", Color.White, .6f, TextAlignment.CENTER);
+                var label = MySprite.CreateText(LcdText.Translate("F — открыть браузер", "F — open browser"),
+                    "White", Color.White, .6f, TextAlignment.CENTER);
                 label.Position = center - new Vector2(0, 11);
                 draw.Add(label);
             }
@@ -392,13 +401,15 @@ namespace ELD.LcdYouTube
 
         string SharedOwnerName(ulong player)
         {
-            if (namedOwner == player) return ownerName;
-            browserPlayers.Clear();
-            MyAPIGateway.Players?.GetPlayers(browserPlayers, candidate => candidate.SteamUserId == player);
-            namedOwner = player;
-            ownerName = browserPlayers.Count > 0 ? browserPlayers[0].DisplayName : "Другой игрок";
-            browserPlayers.Clear();
-            return ownerName;
+            if (namedOwner != player)
+            {
+                browserPlayers.Clear();
+                MyAPIGateway.Players?.GetPlayers(browserPlayers, candidate => candidate.SteamUserId == player);
+                namedOwner = player;
+                ownerName = browserPlayers.Count > 0 ? browserPlayers[0].DisplayName : null;
+                browserPlayers.Clear();
+            }
+            return ownerName ?? LcdText.Translate("Другой игрок", "Another player");
         }
 
         static IMyEntity NativeUseOwner(IMyCharacter character) =>

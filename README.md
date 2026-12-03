@@ -4,12 +4,20 @@ SEYT opens an in-game browser on a cinema screen. You can watch YouTube together
 
 ## Installation
 
-- Start Space Engineers 1 on **Windows x64 through Pulsar Legacy**. Enable **SEYT — Space Engineers YouTube Theater** in the Pulsar plugin menu once its PluginHub entry is approved.
-- Enable the matching world mod in the host's world. A dedicated server needs the world mod. Each viewer needs the client plugin. The current Workshop item is visible to the author's Steam friends. [Steam Workshop item 3849732886](https://steamcommunity.com/sharedfiles/filedetails/?id=3849732886)
+- Start Space Engineers 1 on **Windows x64 through Pulsar Legacy**. Install the matching client ZIP by following the release instructions. [Downloads and setup](https://github.com/TucKnock/SEYT/releases)
+- Enable the matching world mod in the host's world. A dedicated server needs the world mod. Each viewer needs the client plugin. [Steam Workshop item 3849732886](https://steamcommunity.com/sharedfiles/filedetails/?id=3849732886)
 - Install [Microsoft Edge WebView2 Evergreen Runtime x64](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have it. The client targets .NET Framework 4.8.
 - Place and power a main cinema screen on a large grid. Put away your tool, point at the screen, and press **F**. Enter a YouTube URL, search query, or site address.
 
 [Trailer](https://youtu.be/nBL-0rkwJAc) · [In-game demonstration](https://youtu.be/Wi4J3cf4TsA)
+
+## Language and shared viewing
+
+SEYT uses Russian when Space Engineers is set to Russian, and English for other game languages.
+
+An accessible shared screen can start a browser automatically for a nearby viewer. For shared browsing, the game mod relays JPEG snapshots of the controller's visible browser area, the page address and the scroll position. The game cursor is drawn separately, and the snapshots capture the browser viewport. Anything visible on a signed-in page can be included. Pressing **Esc** releases input and sharing can continue while the browser remains open.
+
+For YouTube and supported public HTTPS video, the viewer's client loads the video from its host and follows the shared playback position. The video host can see the viewer's IP address.
 
 ## Building from source
 

@@ -16,7 +16,9 @@ namespace ELD.LcdYouTube
             switch (subtype)
             {
                 case "ELD_LcdCinema3x2": return new Vector3D(3.65625, 2.4375, -0.999755859375);
+                case "ELD_LcdCinema4x2": return new Vector3D(4.875, 2.4375, -1.0);
                 case "ELD_LcdCinema4x3": return new Vector3D(4.875, 3.65625, -1.0);
+                case "ELD_LcdCinema5x3": return new Vector3D(6.09375, 3.65625, -1.0);
                 default: return new Vector3D(2.484375, 1.234375, -1.0234375);
             }
         }
