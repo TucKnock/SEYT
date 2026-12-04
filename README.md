@@ -4,7 +4,7 @@ SEYT opens an in-game browser on a cinema screen. You can watch YouTube together
 
 ## Installation
 
-- Start Space Engineers 1 on **Windows x64 through Pulsar Legacy**. Install the matching client ZIP by following the release instructions. [Downloads and setup](https://github.com/TucKnock/SEYT/releases)
+- Start Space Engineers 1 on **Windows x64 through Pulsar Legacy**. Install the matching client ZIP by following the release instructions. [Download SEYT 1.3 for Pulsar](https://github.com/TucKnock/SEYT/releases/download/v1.3/SEYT-1.3-Client-Pulsar.zip) · [Release notes and setup](https://github.com/TucKnock/SEYT/releases/tag/v1.3)
 - Enable the matching world mod in the host's world. A dedicated server needs the world mod. Each viewer needs the client plugin. [Steam Workshop item 3849732886](https://steamcommunity.com/sharedfiles/filedetails/?id=3849732886)
 - Install [Microsoft Edge WebView2 Evergreen Runtime x64](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have it. The client targets .NET Framework 4.8.
 - Place and power a main cinema screen on a large grid. Put away your tool, point at the screen, and press **F**. Enter a YouTube URL, search query, or site address.
