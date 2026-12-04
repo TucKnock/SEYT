@@ -40,6 +40,7 @@ namespace ELD.LcdYouTube
         LcdSharedViewing sharedViewing;
         IMyUtilities gateway;
         IMySession session;
+        LcdRemoteGrip remoteGrip;
         IMyInput blockedUseInput, blockedPrimaryInput;
         LcdPlaybackPreferences preferences;
         LcdSurfaceBrowserView browser;
@@ -55,6 +56,7 @@ namespace ELD.LcdYouTube
         int nextProbePanel;
         long offeredPanel, nextProbe;
         bool passiveBrowser;
+        bool remoteBrowserInput;
 
         // Pulsar calls this with the paths resolved from the PluginHub manifest.
         public void LoadAssets(IReadOnlyDictionary<string, string> assets)
@@ -78,10 +80,20 @@ namespace ELD.LcdYouTube
             if (session == null || session != MyAPIGateway.Session) return;
             var input = MyInput.Static;
             if (input == null) return;
-            // With empty hands, the game can route primary action to the panel's standard editor.
-            if (input.IsNewLeftMousePressed() && IsGameplay() &&
-                NativeUseOwner(LocalEngineer()) is IMyTextPanel clicked && (CanOpen(clicked) || LcdCinema.IsMirror(clicked.BlockDefinition.SubtypeId)))
-                BlockControl(input, MyControlsSpace.PRIMARY_TOOL_ACTION, ref blockedPrimaryInput);
+            if (input.IsNewLeftMousePressed() && IsGameplay())
+            {
+                var engineer = ControlledEngineer();
+                if (IsRemoteEquipped(engineer))
+                {
+                    BlockControl(input, MyControlsSpace.PRIMARY_TOOL_ACTION, ref blockedPrimaryInput);
+                    TryUseRemote(engineer, session.Camera);
+                    return;
+                }
+                // With empty hands, the game can route primary action to the panel's standard editor.
+                if (NativeUseOwner(LocalEngineer()) is IMyTextPanel clicked &&
+                    (CanOpen(clicked) || LcdCinema.IsMirror(clicked.BlockDefinition.SubtypeId)))
+                    BlockControl(input, MyControlsSpace.PRIMARY_TOOL_ACTION, ref blockedPrimaryInput);
+            }
 
             if (input.IsNewKeyPressed(MyKeys.F))
                 browserKeyOrigin = browserInput != null ? BrowserKeyOrigin.Browser :
@@ -125,6 +137,7 @@ namespace ELD.LcdYouTube
                 var world = MyAPIGateway.Session;
                 if (world != session)
                 {
+                    LcdRemoteGrip.UpdateAttachment(ref remoteGrip, null);
                     ResetPanels();
                     lastPages.Clear();
                     session = world;
@@ -137,9 +150,18 @@ namespace ELD.LcdYouTube
                     gateway = utilities;
                     gateway?.RegisterMessageHandler(StateChannel, Receive);
                 }
-                if (gateway == null || session == null || gateway.IsDedicated) return;
+                if (gateway == null || session == null || gateway.IsDedicated)
+                {
+                    LcdRemoteGrip.UpdateAttachment(ref remoteGrip, null);
+                    return;
+                }
+                LcdRemoteGrip.UpdateAttachment(ref remoteGrip, ControlledEngineer() as MyCharacter);
                 if (preferences == null)
-                    preferences = new LcdPlaybackPreferences(Path.Combine(Profile(), "playback-preferences.cfg"));
+                {
+                    string profile = Profile();
+                    preferences = new LcdPlaybackPreferences(Path.Combine(profile, "playback-preferences.cfg"));
+                    aiming.LoadRemoteRange(Path.Combine(profile, "remote-range.txt"));
+                }
                 preferences.Save(now);
                 UpdateCinema(now);
                 if (panels.Count == 0 && now >= nextRequest)
@@ -154,8 +176,11 @@ namespace ELD.LcdYouTube
                     {
                         if (browserInput != null)
                         {
-                            var engineer = LocalEngineer();
-                            if (engineer == null || session.Camera == null || !LcdAim.IsWithinReach(browserPanel, engineer))
+                            var engineer = remoteBrowserInput ? ControlledEngineer() : LocalEngineer();
+                            double reach = remoteBrowserInput ? aiming.RemoteRange : LcdAim.Reach;
+                            if (engineer == null || session.Camera == null ||
+                                remoteBrowserInput && !IsRemoteEquipped(engineer) ||
+                                !LcdAim.IsWithinReach(browserPanel, engineer, reach))
                                 ReleaseBrowserInput();
                         }
                         sharedViewing.Tick(browser, MyAPIGateway.Multiplayer?.MyId ?? 0,
@@ -269,7 +294,7 @@ namespace ELD.LcdYouTube
                     {
                         var camera = session?.Camera;
                         return camera != null && !panel.Closed ?
-                            LcdAim.ProjectPointer(panel, camera, pixels) : new Vector2(float.NaN);
+                            LcdAim.ProjectPointer(panel, camera, pixels, remoteBrowserInput) : new Vector2(float.NaN);
                     });
                 browserInput = input;
                 if (shared)
@@ -295,6 +320,7 @@ namespace ELD.LcdYouTube
         {
             if (browserInput != input) return;
             browserInput = null;
+            remoteBrowserInput = false;
             sharedViewing.Close();
             browser.EndInteraction();
             Log("LCD " + input.PanelId + " released surface browser controls");
@@ -339,6 +365,32 @@ namespace ELD.LcdYouTube
                 bestDistance = distance;
             }
             return nearest;
+        }
+
+        bool TryUseRemote(IMyCharacter character, IMyCamera camera)
+        {
+            if (browserInput != null || camera == null || !IsRemoteEquipped(character)) return false;
+            var panel = FindRemoteTarget(camera.Position, camera.WorldMatrix.Forward, character);
+            if (panel == null || !TryOpen(panel)) return false;
+            remoteBrowserInput = true;
+            return true;
+        }
+
+        IMyTextPanel FindRemoteTarget(Vector3D from, Vector3D direction, IMyCharacter character)
+        {
+            IMyTextPanel nearest = null;
+            double cameraOffset = Vector3D.Distance(from, character.GetHeadMatrix(true).Translation);
+            double bestDistance = double.PositiveInfinity;
+            foreach (long id in panels)
+            {
+                var panel = FindPanel(id);
+                if (panel == null || panel.Closed || !LcdCinema.IsSource(panel.BlockDefinition.SubtypeId) ||
+                    !aiming.ProjectRemote(panel, from, direction, cameraOffset, out double distance) || distance >= bestDistance) continue;
+                nearest = panel;
+                bestDistance = distance;
+            }
+            return CanOpen(nearest) && aiming.IsRemoteClear(nearest, character, from, from + direction * bestDistance)
+                ? nearest : null;
         }
 
         static IMyTextPanel FindPanel(long id) => MyAPIGateway.Entities.TryGetEntityById(id, out IMyEntity entity)
@@ -417,10 +469,20 @@ namespace ELD.LcdYouTube
 
         IMyCharacter LocalEngineer()
         {
+            var character = ControlledEngineer();
+            return character?.EquippedTool == null ? character : null;
+        }
+
+        IMyCharacter ControlledEngineer()
+        {
             var character = session.Player?.Character;
-            return character != null && !character.IsDead && character.EquippedTool == null &&
+            return character != null && !character.IsDead &&
                 character.UsingEntity == null && session.ControlledObject == character ? character : null;
         }
+
+        static bool IsRemoteEquipped(IMyCharacter character) =>
+            character is MyCharacter engineer && engineer.EquippedTool != null &&
+            engineer.HandItemDefinition?.Id.SubtypeName == "ELD_LcdRemote";
 
         static bool IsGameplay()
         {
@@ -463,6 +525,7 @@ namespace ELD.LcdYouTube
 
         public void Dispose()
         {
+            LcdRemoteGrip.UpdateAttachment(ref remoteGrip, null);
             preferences?.Save(long.MaxValue);
             gateway?.UnregisterMessageHandler(StateChannel, Receive);
             ResetPanels();

@@ -11,6 +11,12 @@ SEYT opens an in-game browser on a cinema screen. You can watch YouTube together
 
 [Trailer](https://youtu.be/nBL-0rkwJAc) · [In-game demonstration](https://youtu.be/O9QzPIyFmP0)
 
+## TV remote
+
+Take the **SEYT TV Remote** from **G → Character Tools**. In Survival, craft it from one Steel Plate and one Computer at a Survival Kit or an assembler. Aim at a main cinema screen and left-click. The default range is 16 m, and intervening blocks stop the signal.
+
+To change the range, exit Space Engineers and create `ELD.YouTubeLCD/remote-range.txt` in your game profile. The default Windows path is `%APPDATA%\SpaceEngineers\ELD.YouTubeLCD\remote-range.txt`. Enter one distance in metres, such as `20`, and restart the game. Remove the file while the game is closed to restore the default.
+
 ## Language and shared viewing
 
 SEYT uses Russian when Space Engineers is set to Russian, and English for other game languages.
