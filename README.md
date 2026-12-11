@@ -9,6 +9,13 @@ SEYT opens an in-game browser on a cinema screen. You can watch YouTube together
 - Install [Microsoft Edge WebView2 Evergreen Runtime x64](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have it. The client targets .NET Framework 4.8.
 - Place and power a main cinema screen on a large grid. Put away your tool, point at the screen, and press **F**. Enter a YouTube URL, search query, or site address.
 
+### Switching from the manual ZIP
+
+Follow these steps once SEYT 1.3 or later is available in the Pulsar Legacy catalog.
+
+1. Close Space Engineers and Pulsar. Move the manual plugin folder, `Legacy/Local/ELD.LcdYouTube/`, out of the Pulsar directory. This path is relative to the folder containing `Legacy.exe`, or to `%APPDATA%\Pulsar` if you use `-useHome`.
+2. Start Pulsar Legacy, enable **SEYT — Space Engineers YouTube Theater** in **Plugins**, and restart the game.
+
 [Trailer](https://youtu.be/nBL-0rkwJAc) · [In-game demonstration](https://youtu.be/dQQqI9xoKP0)
 
 ## TV remote
